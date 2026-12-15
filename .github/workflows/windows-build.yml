@@ -1,0 +1,54 @@
+name: Windows build
+
+on:
+  push:
+    branches: [feature/preferred-gpu-selection]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Fetch pinned build dependencies
+        shell: pwsh
+        run: |
+          powershell -NoProfile -File tools/fetch_ngx_sdk.ps1 -AcceptNvidiaLicense
+          if ($LASTEXITCODE -ne 0) { throw 'NVIDIA DLSS SDK download failed.' }
+          powershell -NoProfile -File tools/fetch_ffx_sdk.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'FidelityFX SDK download failed.' }
+          powershell -NoProfile -File tools/fetch_fsr4.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'FSR 4 download failed.' }
+          powershell -NoProfile -File tools/fetch_xess_sdk.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'XeSS SDK download failed.' }
+
+      - name: Build and verify Windows installer
+        shell: pwsh
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          powershell -NoProfile -File tools/package.ps1 -Build $env:BUILD_NUMBER
+          if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed.' }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: LSAddonManager-windows-${{ github.run_number }}
+          path: |
+            dist/LSAddonManager-build-${{ github.run_number }}-x64.exe
+            dist/LSAddonManager-build-${{ github.run_number }}-x64.exe.sha256
+          if-no-files-found: error
