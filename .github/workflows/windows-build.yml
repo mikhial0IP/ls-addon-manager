@@ -39,7 +39,7 @@ jobs:
       - name: Build and verify Windows installer
         shell: pwsh
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: 8
         run: |
           powershell -NoProfile -File tools/package.ps1 -Build $env:BUILD_NUMBER
           if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed.' }
@@ -47,8 +47,8 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: LSAddonManager-windows-${{ github.run_number }}
+          name: LSAddonManager-build-8-windows
           path: |
-            dist/LSAddonManager-build-${{ github.run_number }}-x64.exe
-            dist/LSAddonManager-build-${{ github.run_number }}-x64.exe.sha256
+            dist/LSAddonManager-build-8-x64.exe
+            dist/LSAddonManager-build-8-x64.exe.sha256
           if-no-files-found: error

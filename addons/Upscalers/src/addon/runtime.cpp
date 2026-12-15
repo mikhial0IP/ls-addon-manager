@@ -454,7 +454,8 @@ bool ScalerPass(ID3D11DeviceContext* ctx, uint32_t x, uint32_t y, uint32_t z) {
     g_scaleInW = pass.inW; g_scaleInH = pass.inH; g_scaleOutW = pass.outW; g_scaleOutH = pass.outH;
     ReadHotkeys();
     bool replaced = false;
-    ID3D11Device* dev = nullptr; ctx->GetDevice(&dev);
+    ID3D11Device* dev = nullptr;
+    if (pass.in) pass.in->GetDevice(&dev);
     if (!g_srStarting && dev) {
         const Card card = CardOf(dev);
         { std::lock_guard<std::mutex> text(g_textMutex); g_scalerGpuName = card.name; }
