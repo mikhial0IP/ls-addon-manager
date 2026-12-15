@@ -72,6 +72,9 @@ void DrawPanel() {
     if (kScalerAddon && eam::ui::SectionHeader("Upscaling")) {
         const ScalerView v = GetScalerView();
         const char* const U = kUpscalerName;
+        if (!v.gpuName.empty()) ImGui::TextDisabled("GPU: %s (Lossless Scaling Preferred GPU)", v.gpuName.c_str());
+        else ImGui::TextDisabled("GPU: selected in Lossless Scaling's Preferred GPU setting");
+        Note("Upscaling and frame generation use Lossless Scaling's Preferred GPU. Changing it while running moves the engine to the newly selected adapter.");
         if (v.starting) ImGui::TextDisabled(kXessScaler ? "Loading Intel's XeSS runtime..." : kFsrScaler ? "Loading AMD's FSR runtime..." : "Loading NVIDIA's DLSS runtime...");
         else if (v.failed) ImGui::TextColored(eam::ui::theme::V(eam::ui::theme::kDanger), "%s could not run: %s. Lossless Scaling's NIS runs as usual.", U, v.error.c_str());
         else if (v.preparing) ImGui::TextColored(eam::ui::theme::V(eam::ui::theme::kWarn), "%s is getting ready for this frame format (the first frame can take a while); NIS runs meanwhile.", U);

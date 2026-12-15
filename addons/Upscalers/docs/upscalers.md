@@ -20,14 +20,16 @@ Lossless Scaling can scale, with frame generation on or off, and need nothing fr
 
 1. In the manager's addon list, switch on **one** of the three. They take the same pass, so turning one on turns the others off. Any of them works
    beside DLSS 5 Neural Rendering.
-2. In Lossless Scaling's profile for the game, choose **NIS** as the Scaling Type. The addon replaces exactly that pass; with another scaler
+2. Choose the GPU in Lossless Scaling's **Preferred GPU** setting. The upscaler and optional frame generation run on the adapter Lossless Scaling
+   actually uses; the addon's Upscaling panel reports its name and follows changes to the setting while running.
+3. In Lossless Scaling's profile for the game, choose **NIS** as the Scaling Type. The addon replaces exactly that pass; with another scaler
    it waits and does nothing.
-3. Run the game **in a window smaller than the screen**, so there is something to upscale. 2560x1440 on a 4K screen is 1.5x, the upscalers'
+4. Run the game **in a window smaller than the screen**, so there is something to upscale. 2560x1440 on a 4K screen is 1.5x, the upscalers'
    quality mode and the best starting point; 1920x1080 on 4K (2x) works too, softer. A borderless window the size of the screen (for example
    World of Warcraft's *Windowed (Fullscreen)* at 3840x2160 on a 4K screen) gives 1:1: nothing is upscaled, and the addon runs as
    anti-aliasing (DLSS's DLAA, FSR's native AA, XeSS's anti-aliasing setting). Avoid exclusive fullscreen: Lossless Scaling cannot scale over it.
-4. Frame generation can be on or off.
-5. Scale the game as usual. The addon's panel (Upscaling) shows `DLSS upscales 2560x1440 -> 3840x2160 (x1.50) ...` (or `FSR 3.1.4 upscales ...`, `FSR 4.1.1b upscales ...`, `XeSS ...`) once it runs.
+5. Frame generation can be on or off.
+6. Scale the game as usual. The addon's panel (Upscaling) shows the active GPU and `DLSS upscales 2560x1440 -> 3840x2160 (x1.50) ...` (or `FSR 3.1.4 upscales ...`, `FSR 4.1.1b upscales ...`, `XeSS ...`) once it runs.
 
 In-game settings that help: the game's own **multisampling** (MSAA) if it has one. It draws what no upscaler can put back, such as wires and
 fences thinner than a pixel; in Fallout: New Vegas 8x (`iMultiSample=8`) made a large difference, and a game held back by its processor

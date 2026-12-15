@@ -248,6 +248,8 @@ namespace {
 SrEngine g_sr;                                   // DLSS on our own device; ready once g_srStarting is false
 ScalerLink g_link;                               // Lossless Scaling's side: under g_frameMutex, on the render thread only
 std::atomic<bool> g_srStarting{ false };
+LUID g_srCard{}; bool g_srCardKnown = false;     // the engine follows Lossless Scaling's Preferred GPU
+std::string g_scalerGpuName;                     // under g_textMutex: the adapter from the NIS pass
 ID3D11Device* g_linkDevice = nullptr;            // the device the link was made on (the link holds it)
 uint32_t g_nisSinceTap = 0, g_nisPerFrame = 0;   // NIS passes between two real frames: the presents per real frame
 uint64_t g_nisSeen = 0, g_scalerStatusAt = 0, g_upscaled = 0;
@@ -332,6 +334,7 @@ void StartEngineFor(const LUID& card) {   // the engine's own device only: safe 
         pinned = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&StartEngineFor), &self) != 0;
     }
     g_srStarting = true;
+    g_srCard = card; g_srCardKnown = true;
     SetStatus(std::string(kUpscalerName) + ": starting...");
     g_srRuntimeDir = ChosenRuntimeDir();
     std::thread([card, dir = g_srRuntimeDir] {
@@ -453,8 +456,21 @@ bool ScalerPass(ID3D11DeviceContext* ctx, uint32_t x, uint32_t y, uint32_t z) {
     bool replaced = false;
     ID3D11Device* dev = nullptr; ctx->GetDevice(&dev);
     if (!g_srStarting && dev) {
-        if (!g_sr.IsReady() && !g_sr.IsFailed()) {
-            const Card card = CardOf(dev);
+        const Card card = CardOf(dev);
+        { std::lock_guard<std::mutex> text(g_textMutex); g_scalerGpuName = card.name; }
+        if (g_srCardKnown && !SameCard(card.luid, g_srCard)) {
+            Log("%s upscaler: Lossless Scaling changed its Preferred GPU to %s; restarting the engine on that adapter", kUpscalerName, card.name.c_str());
+            g_link.Shutdown(); g_linkDevice = nullptr;
+            g_srCardKnown = false;
+            if (g_sr.Shutdown()) {
+                g_sr.ClearFailure();
+                if (card.nvidia || kAnyCardScaler) StartEngineFor(card.luid);
+                else SetScalerBlocked("Lossless Scaling now runs on " + (card.name.empty() ? std::string("a card") : card.name) +
+                                      ", not an NVIDIA card, and DLSS needs an NVIDIA RTX card. Set Lossless Scaling's Preferred GPU to your NVIDIA card, or use the "
+                                      "FSR Upscaler, which runs on any card.");
+            } else SetScalerBlocked(g_sr.LastError());
+        }
+        if (!g_srStarting && !g_sr.IsReady() && !g_sr.IsFailed()) {
             if (card.nvidia || kAnyCardScaler) { SetScalerBlocked(""); StartEngineFor(card.luid); }   // FSR and XeSS run on any card
             else {
                 if (g_nisSeen == 1) SetStatus("waiting: Lossless Scaling's device is not an NVIDIA card");
@@ -462,7 +478,7 @@ bool ScalerPass(ID3D11DeviceContext* ctx, uint32_t x, uint32_t y, uint32_t z) {
                                  ", not an NVIDIA card, and DLSS needs an NVIDIA RTX card. Set Lossless Scaling's Preferred GPU to your NVIDIA card, or use the "
                                  "FSR Upscaler, which runs on any card.");
             }
-        } else if (g_sr.IsReady()) {
+        } else if (!g_srStarting && g_sr.IsReady()) {
             if (dev != g_linkDevice) {   // Lossless Scaling's (new) device: the link is made on it, here on its render thread
                 g_link.ReportDeviceChange();
                 g_link.Shutdown();
@@ -631,7 +647,7 @@ ScalerView GetScalerView() {
     if (v.failed) v.error = g_sr.LastError();
     v.inW = g_scaleInW; v.inH = g_scaleInH; v.outW = g_scaleOutW; v.outH = g_scaleOutH;
     v.gpuMs = v.ready ? g_sr.GpuMs() : 0; v.motionMs = v.ready ? g_sr.MotionMs() : 0; v.runs = g_upscaled; v.nisSeen = g_nisSeen; v.perFrame = g_nisPerFrame;
-    { std::lock_guard<std::mutex> lock(g_textMutex); v.second = g_scalerSecond; if (!v.starting && !v.failed) v.blocked = g_scalerBlocked; }
+    { std::lock_guard<std::mutex> lock(g_textMutex); v.second = g_scalerSecond; v.gpuName = g_scalerGpuName; if (!v.starting && !v.failed) v.blocked = g_scalerBlocked; }
     if (v.ready) v.provider = g_sr.Provider();
     v.preparing = v.ready && g_sr.BusyMs() > 1500;
     return v;
